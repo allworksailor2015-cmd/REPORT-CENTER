@@ -1,0 +1,7 @@
+{
+  "appId": "com.rangpur.reportcenter",
+  "appName": "Rangpur Report Center",
+  "webDir": "www",
+  "server": { "androidScheme": "https" },
+  "android": { "allowMixedContent": false }
+}

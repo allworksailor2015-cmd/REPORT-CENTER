@@ -1,0 +1,63 @@
+name: Build APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Prepare web files (offline libs + fonts)
+        run: python3 prepare.py
+
+      - name: Install Capacitor
+        run: npm install
+
+      - name: Add Android project
+        run: npx cap add android
+
+      - name: Icons, camera permission, print plugin
+        run: |
+          pip install pillow
+          python3 make_icons.py
+          mkdir -p android/app/src/main/java/com/rangpur/reportcenter
+          cp MainActivity.java PrintPlugin.java android/app/src/main/java/com/rangpur/reportcenter/
+          sed -i 's#</manifest>#    <uses-permission android:name="android.permission.CAMERA" />\n    <uses-feature android:name="android.hardware.camera" android:required="false" />\n</manifest>#' android/app/src/main/AndroidManifest.xml
+          npx cap sync android
+
+      - name: Build APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Save APK
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk Rangpur-Report-Center.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Rangpur-Report-Center-APK
+          path: Rangpur-Report-Center.apk
+
+      - name: Publish release (direct APK download link)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ github.run_number }}
+          name: Rangpur Report Center v${{ github.run_number }}
+          files: Rangpur-Report-Center.apk
